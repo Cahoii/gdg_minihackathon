@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Photo Booth điều khiển bằng cử chỉ tay - Chụp ảnh không cần chạm với AI nhận diện cử chỉ realtime">
+    <title>Gesture Booth — Chụp Ảnh Bằng Cử Chỉ Tay</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div id="loading-screen" class="loading-screen">
+        <div class="loading-content">
+            <div class="loading-hand">🖐️</div>
+            <h1 class="loading-title">Gesture Booth</h1>
+            <p class="loading-subtitle">Đang khởi tạo AI nhận diện cử chỉ...</p>
+            <div class="loading-bar">
+                <div class="loading-bar-fill" id="loading-bar-fill"></div>
+            </div>
+            <p class="loading-status" id="loading-status">Đang tải MediaPipe Hands...</p>
+        </div>
+    </div>
+
+    <!-- Main App -->
+    <div id="app" class="app hidden">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-left">
+                <div class="logo">
+                    <span class="logo-icon">📸</span>
+                    <span class="logo-text">Gesture<span class="logo-accent">Booth</span></span>
+                </div>
+            </div>
+            <div class="header-center">
+                <div class="mode-switcher">
+                    <button class="mode-btn active" data-mode="single" id="mode-single">
+                        <span class="mode-icon">📷</span>
+                        <span>Chụp đơn</span>
+                    </button>
+                    <button class="mode-btn" data-mode="strip" id="mode-strip">
+                        <span class="mode-icon">🖼️</span>
+                        <span>Photo Strip</span>
+                    </button>
+                </div>
+            </div>
+            <div class="header-right">
+                <button class="icon-btn" id="btn-gallery" title="Bộ sưu tập">
+                    <span>🖼️</span>
+                    <span class="gallery-count" id="gallery-count">0</span>
+                </button>
+                <button class="icon-btn" id="btn-help" title="Hướng dẫn">
+                    <span>❓</span>
+                </button>
+                <button class="icon-btn" id="btn-sound" title="Âm thanh">
+                    <span id="sound-icon">🔊</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Camera Section -->
+            <section class="camera-section">
+                <!-- Countdown Overlay -->
+                <div class="countdown-overlay hidden" id="countdown-overlay">
+                    <div class="countdown-number" id="countdown-number">3</div>
+                </div>
+
+                <!-- Flash Effect -->
+                <div class="flash-overlay hidden" id="flash-overlay"></div>
+
+                <!-- Camera Container -->
+                <div class="camera-container" id="camera-container">
+                    <video id="video" autoplay playsinline></video>
+                    <canvas id="canvas-overlay" class="canvas-overlay"></canvas>
+                    <canvas id="canvas-capture" class="hidden"></canvas>
+
+                    <!-- Gesture Indicator -->
+                    <div class="gesture-indicator hidden" id="gesture-indicator">
+                        <span class="gesture-emoji" id="gesture-emoji">✌️</span>
+                        <span class="gesture-label" id="gesture-label">Chụp ảnh</span>
+                    </div>
+
+                    <!-- Hand Tracking Status -->
+                    <div class="tracking-status" id="tracking-status">
+                        <div class="tracking-dot"></div>
+                        <span>Đang tìm bàn tay...</span>
+                    </div>
+
+                    <!-- Filter Name Display -->
+                    <div class="filter-display hidden" id="filter-display">
+                        <span id="filter-name">Gốc</span>
+                    </div>
+
+                    <!-- Photo Strip Progress -->
+                    <div class="strip-progress hidden" id="strip-progress">
+                        <div class="strip-dots">
+                            <div class="strip-dot" data-index="0"></div>
+                            <div class="strip-dot" data-index="1"></div>
+                            <div class="strip-dot" data-index="2"></div>
+                            <div class="strip-dot" data-index="3"></div>
+                        </div>
+                        <span class="strip-text" id="strip-text">Ảnh 1/4</span>
+                    </div>
+                </div>
+
+                <!-- Gesture Guide Bar -->
+                <div class="gesture-guide">
+                    <div class="guide-item">
+                        <span class="guide-emoji">✌️</span>
+                        <span class="guide-text">Chụp</span>
+                    </div>
+                    <div class="guide-item">
+                        <span class="guide-emoji">👍</span>
+                        <span class="guide-text">Lưu</span>
+                    </div>
+                    <div class="guide-item">
+                        <span class="guide-emoji">👎</span>
+                        <span class="guide-text">Xóa</span>
+                    </div>
+                    <div class="guide-item">
+                        <span class="guide-emoji">🖐️</span>
+                        <span class="guide-text">Đổi Filter</span>
+                    </div>
+                    <div class="guide-item">
+                        <span class="guide-emoji">✊</span>
+                        <span class="guide-text">Bảng Filter</span>
+                    </div>
+                    <div class="guide-item">
+                        <span class="guide-emoji">🤟</span>
+                        <span class="guide-text">Hiệu ứng</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Side Panel -->
+            <aside class="side-panel" id="side-panel">
+                <!-- Filter Panel -->
+                <div class="panel-section" id="filter-panel">
+                    <h3 class="panel-title">
+                        <span>🎭</span> Bộ Lọc Màu
+                    </h3>
+                    <div class="filter-grid" id="filter-grid">
+                        <button class="filter-btn active" data-filter="none">
+                            <div class="filter-preview" style="background: linear-gradient(135deg, #667eea, #764ba2);"></div>
+                            <span>Gốc</span>
+                        </button>
+                        <button class="filter-btn" data-filter="grayscale">
+                            <div class="filter-preview" style="background: linear-gradient(135deg, #333, #999);"></div>
+                            <span>Đen Trắng</span>
+                        </button>
+                        <button class="filter-btn" data-filter="sepia">
+                            <div class="filter-preview" style="background: linear-gradient(135deg, #704214, #c49a6c);"></div>
+                            <span>Sepia</span>
+                        </button>
+                        <button class="filter-btn" data-filter="vintage">
+                            <div class="filter-preview" style="background: linear-gradient(135deg, #a8836a, #d4a76a);"></div>
+                            <span>Vintage</span>
+                        </button>
+                        <button class="filter-btn" data-filter="warm">
+                            <div class="filter-preview" style="background: linear-gradient(135deg, #f093fb, #f5576c);"></div>
+                            <span>Ấm</span>
+                        </button>
+                        <button class="filter-btn" data-filter="cool">
+                            <div class="filter-preview" style="background: linear-gradient(135deg, #4facfe, #00f2fe);"></div>
+                            <span>Lạnh</span>
+                        </button>
+                        <button class="filter-btn" data-filter="cyberpunk">
+                            <div class="filter-preview" style="background: linear-gradient(135deg, #f72585, #7209b7);"></div>
+                            <span>Cyberpunk</span>
+                        </button>
+                        <button class="filter-btn" data-filter="neon">
+                            <div class="filter-preview" style="background: linear-gradient(135deg, #00ff87, #60efff);"></div>
+                            <span>Neon</span>
+                        </button>
+                        <button class="filter-btn" data-filter="dramatic">
+                            <div class="filter-preview" style="background: linear-gradient(135deg, #0c0c0c, #434343);"></div>
+                            <span>Kịch tính</span>
+                        </button>
+                        <button class="filter-btn" data-filter="sunset">
+                            <div class="filter-preview" style="background: linear-gradient(135deg, #fa709a, #fee140);"></div>
+                            <span>Hoàng hôn</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Frame Panel -->
+                <div class="panel-section">
+                    <h3 class="panel-title">
+                        <span>🖼️</span> Khung Ảnh
+                    </h3>
+                    <div class="frame-grid" id="frame-grid">
+                        <button class="frame-btn active" data-frame="none">
+                            <span>Không</span>
+                        </button>
+                        <button class="frame-btn" data-frame="polaroid">
+                            <span>Polaroid</span>
+                        </button>
+                        <button class="frame-btn" data-frame="vintage-frame">
+                            <span>Cổ điển</span>
+                        </button>
+                        <button class="frame-btn" data-frame="neon-frame">
+                            <span>Neon</span>
+                        </button>
+                        <button class="frame-btn" data-frame="film">
+                            <span>Film</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Recent Photos -->
+                <div class="panel-section">
+                    <h3 class="panel-title">
+                        <span>📸</span> Ảnh Gần Đây
+                    </h3>
+                    <div class="recent-photos" id="recent-photos">
+                        <div class="empty-photos">
+                            <span>✌️</span>
+                            <p>Giơ tay ✌️ để chụp ảnh đầu tiên!</p>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+        </main>
+
+        <!-- Photo Preview Modal -->
+        <div class="modal hidden" id="preview-modal">
+            <div class="modal-backdrop" id="preview-backdrop"></div>
+            <div class="modal-content preview-modal-content">
+                <div class="preview-header">
+                    <h2>Ảnh vừa chụp</h2>
+                    <button class="close-btn" id="preview-close">✕</button>
+                </div>
+                <div class="preview-body">
+                    <img id="preview-image" src="" alt="Preview">
+                </div>
+                <div class="preview-actions">
+                    <button class="action-btn danger" id="preview-delete">
+                        <span>👎</span> Xóa
+                    </button>
+                    <button class="action-btn primary" id="preview-save">
+                        <span>👍</span> Lưu vào bộ sưu tập
+                    </button>
+                    <button class="action-btn secondary" id="preview-download">
+                        <span>⬇️</span> Tải về
+                    </button>
+                </div>
+                <p class="preview-hint">💡 Hoặc dùng cử chỉ: 👍 để lưu, 👎 để xóa</p>
+            </div>
+        </div>
+
+        <!-- Gallery Modal -->
+        <div class="modal hidden" id="gallery-modal">
+            <div class="modal-backdrop" id="gallery-backdrop"></div>
+            <div class="modal-content gallery-modal-content">
+                <div class="gallery-header">
+                    <h2>🖼️ Bộ Sưu Tập</h2>
+                    <div class="gallery-header-actions">
+                        <button class="action-btn secondary small" id="gallery-download-all">
+                            <span>⬇️</span> Tải tất cả
+                        </button>
+                        <button class="action-btn danger small" id="gallery-clear">
+                            <span>🗑️</span> Xóa tất cả
+                        </button>
+                        <button class="close-btn" id="gallery-close">✕</button>
+                    </div>
+                </div>
+                <div class="gallery-body" id="gallery-body">
+                    <div class="gallery-empty" id="gallery-empty">
+                        <span class="gallery-empty-icon">📷</span>
+                        <p>Chưa có ảnh nào</p>
+                        <p class="gallery-empty-hint">Giơ tay ✌️ trước camera để chụp!</p>
+                    </div>
+                    <div class="gallery-grid" id="gallery-grid"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Help Modal -->
+        <div class="modal hidden" id="help-modal">
+            <div class="modal-backdrop" id="help-backdrop"></div>
+            <div class="modal-content help-modal-content">
+                <div class="help-header">
+                    <h2>📖 Hướng Dẫn Sử Dụng</h2>
+                    <button class="close-btn" id="help-close">✕</button>
+                </div>
+                <div class="help-body">
+                    <div class="help-section">
+                        <h3>🖐️ Các cử chỉ điều khiển</h3>
+                        <div class="help-gestures">
+                            <div class="help-gesture-item">
+                                <span class="help-gesture-emoji">✌️</span>
+                                <div>
+                                    <strong>Peace / Chữ V</strong>
+                                    <p>Chụp ảnh — Giữ trong 1 giây để bắt đầu đếm ngược</p>
+                                </div>
+                            </div>
+                            <div class="help-gesture-item">
+                                <span class="help-gesture-emoji">👍</span>
+                                <div>
+                                    <strong>Giơ ngón cái lên</strong>
+                                    <p>Xác nhận lưu ảnh vào bộ sưu tập</p>
+                                </div>
+                            </div>
+                            <div class="help-gesture-item">
+                                <span class="help-gesture-emoji">👎</span>
+                                <div>
+                                    <strong>Giơ ngón cái xuống</strong>
+                                    <p>Hủy / Xóa ảnh vừa chụp</p>
+                                </div>
+                            </div>
+                            <div class="help-gesture-item">
+                                <span class="help-gesture-emoji">🖐️</span>
+                                <div>
+                                    <strong>Xòe bàn tay</strong>
+                                    <p>Chuyển sang bộ lọc tiếp theo</p>
+                                </div>
+                            </div>
+                            <div class="help-gesture-item">
+                                <span class="help-gesture-emoji">✊</span>
+                                <div>
+                                    <strong>Nắm tay</strong>
+                                    <p>Mở / Đóng bảng bộ lọc</p>
+                                </div>
+                            </div>
+                            <div class="help-gesture-item">
+                                <span class="help-gesture-emoji">🤟</span>
+                                <div>
+                                    <strong>Dấu Rock / ILY</strong>
+                                    <p>Kích hoạt hiệu ứng confetti đặc biệt</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="help-section">
+                        <h3>💡 Mẹo sử dụng</h3>
+                        <ul class="help-tips">
+                            <li>Đảm bảo ánh sáng đầy đủ để camera nhận diện tốt</li>
+                            <li>Giữ bàn tay trong khung hình camera</li>
+                            <li>Giữ cử chỉ khoảng 1 giây để được nhận diện</li>
+                            <li>Sử dụng chế độ Photo Strip để chụp 4 ảnh liên tiếp</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Confetti Container -->
+        <div id="confetti-container" class="confetti-container"></div>
+    </div>
+
+    <!-- Audio Elements -->
+    <audio id="sound-beep" preload="auto"></audio>
+    <audio id="sound-shutter" preload="auto"></audio>
+    <audio id="sound-success" preload="auto"></audio>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.min.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3.1675466862/camera_utils.min.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3.1675466124/drawing_utils.min.js" crossorigin="anonymous"></script>
+    <script src="gestures.js"></script>
+    <script src="filters.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
